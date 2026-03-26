@@ -1,5 +1,5 @@
 # models.py
-from sqlalchemy import Column, Integer, String, Boolean, Date, Enum, ForeignKey, Float, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, Date, Enum, ForeignKey, Float, DateTime, CheckConstraint
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from datetime import date, datetime
@@ -14,8 +14,10 @@ class BloodType(enum.Enum):
     AB_POSITIVE = "AB_POSITIVE"; AB_NEGATIVE = "AB_NEGATIVE"
 
 class RequestStatus(enum.Enum):
-    PENDING   = "PENDING";   ACCEPTED  = "ACCEPTED"
-    FULFILLED = "FULFILLED"; VERIFIED  = "VERIFIED"
+    PENDING   = "PENDING"
+    ACCEPTED  = "ACCEPTED"
+    FULFILLED = "FULFILLED"
+    VERIFIED  = "VERIFIED"
     REJECTED  = "REJECTED"
 
 class DonationStatus(enum.Enum):
@@ -80,6 +82,10 @@ class Inventory(Base):
     component      = Column(String)
     unitId         = Column(String, ForeignKey('blood_bank_units.unitId'))
     trackedComponents = relationship("BloodComponent", back_populates="inventory")
+
+    __table_args__ = (
+        CheckConstraint('unitsAvailable >= 0', name='ck_inventory_units_nonneg'),
+    )
 
 class BloodBankUnit(Base):
     __tablename__ = 'blood_bank_units'

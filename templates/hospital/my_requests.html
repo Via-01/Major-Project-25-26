@@ -18,6 +18,16 @@
   </div>
 </div>
 
+{% if all_hospitals %}
+<div class="toggle-bar">
+  <span class="toggle-label">Filter hospital:</span>
+  <a href="{{ url_for('hospital.my_requests', status=current_status) }}" class="btn btn-sm {% if not filter_hosp %}btn-secondary{% else %}btn-ghost{% endif %}">All</a>
+  {% for hid in all_hospitals %}
+  <a href="{{ url_for('hospital.my_requests', status=current_status, hospital=hid) }}" class="btn btn-sm {% if filter_hosp==hid %}btn-secondary{% else %}btn-ghost{% endif %}">{{ hid }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if requests %}
 <!-- Group by status for readability -->
 {% set status_groups = [
@@ -25,7 +35,6 @@
   ('PENDING',   'Pending — Awaiting Blood Bank', 'badge-yellow', '🕐'),
   ('VERIFIED',  'Verified — Delivery Confirmed', 'badge-green', '✅'),
   ('REJECTED',  'Rejected', 'badge-red', '❌'),
-  ('ACCEPTED',  'Accepted', 'badge-gray', '—'),
 ] %}
 
 {% for status_val, label, badge_class, icon in status_groups %}

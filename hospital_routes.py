@@ -173,7 +173,7 @@ def my_requests():
             except KeyError:
                 pass
         status_order = {RequestStatus.PENDING: 0, RequestStatus.FULFILLED: 1,
-                        RequestStatus.VERIFIED: 2, RequestStatus.ACCEPTED: 3, RequestStatus.REJECTED: 4}
+                        RequestStatus.VERIFIED: 2, RequestStatus.REJECTED: 3}
         reqs = q.order_by(BloodRequest.requestDate.desc()).all()
         reqs.sort(key=lambda r: (status_order.get(r.status, 9), not r.isUrgent))
 

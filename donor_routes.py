@@ -1,10 +1,11 @@
 # donor_routes.py
-# Backup staff registration for walk-in donors.
+# Backup staff registration for walk-in donors who cannot self-register online.
 # Donor self-registration is handled on the login page (main_routes.py).
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from databases import get_db
 from models import Donor, ContactInfo, BloodType, LogAction, BloodBankStaff, SCOPE_BLOODBANK
 from auth import role_required, write_audit
+from utils import generate_uid, generate_cid
 from sqlalchemy.exc import IntegrityError
 from datetime import date
 
@@ -28,19 +29,12 @@ def register():
 
         db = next(get_db())
         try:
-            # resolve staff's unit for audit scope
-            uid = session.get('user_id')
+            uid   = session.get('user_id')
             staff = db.query(BloodBankStaff).filter(BloodBankStaff.userId == uid).first()
             my_unit = staff.unitId if staff else None
 
-            from models import User
-            users    = db.query(User.userId).all()
-            max_num  = max((int(u[0][1:]) for u in users if u[0].startswith('U') and u[0][1:].isdigit()), default=0)
-            new_uid  = f"U{max_num + 1:03d}"
-
-            contacts = db.query(ContactInfo.contactId).all()
-            max_cnum = max((int(c[0][1:]) for c in contacts if c[0].startswith('C') and c[0][1:].isdigit()), default=0)
-            new_cid  = f"C{max_cnum + 1:03d}"
+            new_uid = generate_uid(db)
+            new_cid = generate_cid(db)
 
             bt = BloodType[blood_type_str]
             db.add(Donor(userId=new_uid, username=username, passwordHash='donor-no-login',

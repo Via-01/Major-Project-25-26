@@ -1,5 +1,6 @@
 # app.py
 import os
+import warnings
 from datetime import timedelta
 from flask import Flask, render_template
 from databases import init_db
@@ -9,7 +10,15 @@ from staff_routes    import staff_bp
 from hospital_routes import hospital_bp
 
 app = Flask(__name__)
-app.secret_key                 = os.environ.get("SECRET_KEY", "change-me-in-production")
+
+_secret = os.environ.get("SECRET_KEY", "change-me-in-production")
+if _secret == "change-me-in-production":
+    warnings.warn(
+        "SECRET_KEY is using the default insecure value. "
+        "Set the SECRET_KEY environment variable before running in any shared environment.",
+        stacklevel=2,
+    )
+app.secret_key                 = _secret
 app.permanent_session_lifetime = timedelta(minutes=60)
 
 init_db()

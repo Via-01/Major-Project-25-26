@@ -5,7 +5,10 @@ from sqlalchemy.orm import Session
 
 
 def check_donor_eligibility(donor: Donor) -> bool:
-    """Return True if donor is currently eligible to donate."""
+    """
+    Return True if donor is currently eligible to donate.
+    Checks the isEligible flag first, then the 56-day cooldown.
+    """
     if not donor.isEligible:
         return False
     if donor.lastDonationDate:
@@ -16,7 +19,10 @@ def check_donor_eligibility(donor: Donor) -> bool:
 
 
 def update_health_metrics(db: Session, donor_id_input: str, failed_screening: bool) -> tuple:
-    """Update donor eligibility based on a health screening result."""
+    """
+    Update donor eligibility based on a health screening result.
+    NOTE: does NOT call db.commit() — the caller owns the transaction.
+    """
     donor = db.query(Donor).filter(Donor.userId.startswith(donor_id_input)).first()
     if not donor:
         return False, f"Donor ID {donor_id_input} not found."
@@ -28,5 +34,6 @@ def update_health_metrics(db: Session, donor_id_input: str, failed_screening: bo
         donor.isEligible = check_donor_eligibility(donor)
         msg = f"Screening passed for {donor.username}. Eligibility recalculated."
 
-    db.commit()
+    # No db.commit() here — caller commits so audit log and health update
+    # are in the same transaction.
     return True, msg

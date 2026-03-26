@@ -2,10 +2,10 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from databases import get_db
 from models import User, Donor, ContactInfo, BloodType, LogAction, SCOPE_SYSTEM
-from auth import login_required, verify_password, hash_password, write_audit
+from auth import login_required, verify_password, write_audit
+from utils import generate_uid, generate_cid
 from sqlalchemy.exc import IntegrityError
 from datetime import date
-import uuid
 
 main_bp = Blueprint('main', __name__)
 
@@ -33,17 +33,9 @@ def login():
 
             db = next(get_db())
             try:
-                bt = BloodType[blood_type_str]
-
-                users   = db.query(User.userId).all()
-                max_num = max((int(u[0][1:]) for u in users
-                               if u[0].startswith('U') and u[0][1:].isdigit()), default=0)
-                new_uid = f"U{max_num + 1:03d}"
-
-                contacts = db.query(ContactInfo.contactId).all()
-                max_cnum = max((int(c[0][1:]) for c in contacts
-                                if c[0].startswith('C') and c[0][1:].isdigit()), default=0)
-                new_cid  = f"C{max_cnum + 1:03d}"
+                bt      = BloodType[blood_type_str]
+                new_uid = generate_uid(db)
+                new_cid = generate_cid(db)
 
                 db.add(Donor(
                     userId=new_uid, username=username,
@@ -58,11 +50,14 @@ def login():
                 return render_template('login.html', blood_types=blood_types)
 
             except KeyError:
-                db.rollback(); flash("Invalid blood type.", 'error')
+                db.rollback()
+                flash("Invalid blood type.", 'error')
             except IntegrityError:
-                db.rollback(); flash("Username already taken — please choose another.", 'error')
+                db.rollback()
+                flash("Username already taken — please choose another.", 'error')
             except Exception as e:
-                db.rollback(); flash(f"Registration error: {e}", 'error')
+                db.rollback()
+                flash(f"Registration error: {e}", 'error')
             finally:
                 db.close()
 
@@ -86,6 +81,7 @@ def login():
 
             if user and verify_password(password, user.passwordHash):
                 session.clear()
+                session.permanent   = True          # honour the 60-min lifetime set in app.py
                 session['user_id']   = user.userId
                 session['username']  = user.username
                 session['user_type'] = user.user_type

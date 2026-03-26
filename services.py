@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from datetime import date
 from models import (
     Inventory, BloodRequest, BloodType, RequestStatus,
-    Donor, ContactInfo, BloodBankUnit, Address, HospitalUnit,
+    Donor, ContactInfo, BloodBankUnit, HospitalUnit, Address,
 )
 from donor_func import check_donor_eligibility
 
@@ -188,7 +188,8 @@ def fulfill_blood_request(db: Session, request_id: str) -> Tuple[bool, str]:
         inv.lastUpdated     = date.today()
 
     req.status = RequestStatus.FULFILLED
-    db.commit()
+    # NOTE: caller is responsible for db.commit() so audit log and inventory
+    # deduction are committed atomically in a single transaction.
     return True, (
         f"Request '{request_id}' fulfilled — {required} units dispatched. "
         f"Awaiting hospital verification."

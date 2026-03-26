@@ -31,7 +31,7 @@
       </thead>
       <tbody>
         {% for r in requests %}
-        {% set sc={'PENDING':'badge-yellow','FULFILLED':'badge-blue','VERIFIED':'badge-green','REJECTED':'badge-red','ACCEPTED':'badge-gray'}.get(r.status,'badge-gray') %}
+        {% set sc={'PENDING':'badge-yellow','FULFILLED':'badge-blue','VERIFIED':'badge-green','REJECTED':'badge-red'}.get(r.status,'badge-gray') %}
         <tr {% if r.isUrgent %}class="urgent-row"{% endif %}>
           <td style="font-family:monospace;font-size:12px">{{ r.id }}</td>
           <td>{{ r.hospitalId }}</td>

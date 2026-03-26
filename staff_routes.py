@@ -8,6 +8,7 @@ from models import (
 )
 from services import fulfill_blood_request, find_eligible_donors
 from auth import role_required, write_audit
+from utils import generate_uid, generate_cid
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 from uuid import uuid4
@@ -31,7 +32,21 @@ def _get_my_unit_id(db):
     return first.unitId if first else None
 
 def _inventory_query(db, unit_id):
-    q = db.query(Inventory)
+    """
+    Return inventory AGGREGATED by (blood_type, unitId) so each blood type
+    appears exactly once per unit — prevents duplicate rows when the database
+    has multiple inventory records for the same type in the same unit.
+    Uses min(inventoryId) as a stable PK handle for the adjust endpoint.
+    """
+    q = (db.query(
+            Inventory.blood_type,
+            Inventory.unitId,
+            func.sum(Inventory.unitsAvailable).label('total_units'),
+            func.min(Inventory.minOrderAmt).label('min_order'),
+            func.max(Inventory.lastUpdated).label('last_updated'),
+            func.min(Inventory.inventoryId).label('inv_id'),
+         )
+         .group_by(Inventory.blood_type, Inventory.unitId))
     if unit_id:
         q = q.filter(Inventory.unitId == unit_id)
     return q.order_by(Inventory.blood_type, Inventory.unitId)
@@ -44,14 +59,15 @@ def _audit_query(db, unit_id):
         q = q.filter(AuditLog.scope_id == unit_id)
     return q.order_by(AuditLog.timestamp.desc())
 
-def _ser_inv(i):
+def _ser_inv(row):
+    """Serialise an aggregated inventory query row (named tuple from group_by)."""
     return {
-        'inventoryId':    i.inventoryId,
-        'bloodType':      i.blood_type.name,
-        'unitId':         i.unitId,
-        'unitsAvailable': i.unitsAvailable,
-        'minOrderAmt':    i.minOrderAmt,
-        'lastUpdated':    i.lastUpdated.strftime("%Y-%m-%d") if i.lastUpdated else "N/A",
+        'inventoryId':    row.inv_id,
+        'bloodType':      row.blood_type.name,
+        'unitId':         row.unitId,
+        'unitsAvailable': row.total_units or 0,
+        'minOrderAmt':    row.min_order or 0,
+        'lastUpdated':    row.last_updated.strftime("%Y-%m-%d") if row.last_updated else "N/A",
     }
 
 def _ser_log(l):
@@ -79,18 +95,6 @@ def _db_units():
         return db.query(BloodBankUnit).all()
     finally:
         db.close()
-
-def _generate_uid(db):
-    from models import User as U
-    users   = db.query(U.userId).all()
-    max_num = max((int(u[0][1:]) for u in users if u[0].startswith('U') and u[0][1:].isdigit()), default=0)
-    return f"U{max_num + 1:03d}"
-
-def _generate_cid(db):
-    contacts = db.query(ContactInfo.contactId).all()
-    max_num  = max((int(c[0][1:]) for c in contacts if c[0].startswith('C') and c[0][1:].isdigit()), default=0)
-    return f"C{max_num + 1:03d}"
-
 
 # ---------------------------------------------------------------------------
 # Dashboard
@@ -181,8 +185,8 @@ def register_donor():
     try:
         my_unit = _get_my_unit_id(db)
         bt      = BloodType[bt_str]
-        new_uid = _generate_uid(db)
-        new_cid = _generate_cid(db)
+        new_uid = generate_uid(db)
+        new_cid = generate_cid(db)
         db.add(Donor(userId=new_uid, username=username, passwordHash='donor-no-login',
                      user_type='donor', timestamp=date.today(),
                      bloodType=bt, lastDonationDate=None, isEligible=True))
@@ -254,11 +258,13 @@ def record_donation():
     db = next(get_db())
     try:
         my_unit  = _get_my_unit_id(db)
-        # Staff only see their own unit; admin sees all
+        # Staff only see their own unit; admin sees all.
+        # Filter out None in case a staff member has no assigned unit yet.
         if my_unit:
             db_units = [my_unit]
         else:
-            db_units = [u.unitId for u in db.query(BloodBankUnit).all()]
+            db_units = [u.unitId for u in db.query(BloodBankUnit).all()
+                        if u.unitId is not None]
     finally:
         db.close()
 
@@ -298,9 +304,12 @@ def record_donation():
             db.add(Donation(donationId=f"D{uuid4().hex[:6].upper()}", donorId=donor.userId,
                             date=date.today(), quantity=quantity, blood_type=bt, status=status))
 
+            # Both COMPLETE and SCREENING_FAILED make the donor ineligible
             if status == DonationStatus.COMPLETE:
                 donor.lastDonationDate = date.today()
                 donor.isEligible       = False
+            elif status == DonationStatus.SCREENING_FAILED:
+                donor.isEligible = False
                 inv = db.query(Inventory).filter(Inventory.unitId == unit_id, Inventory.blood_type == bt).first()
                 if inv:
                     inv.unitsAvailable += quantity; inv.lastUpdated = date.today()
@@ -423,15 +432,16 @@ def inventory():
         stock             = [_ser_inv(i) for i in items]
         fulfilled_pending = db.query(BloodRequest).filter(BloodRequest.status == RequestStatus.FULFILLED).all()
         all_units = None
-        if not my_unit:  # admin: accordion by unit
+        if not my_unit:  # admin: accordion by unit — use aggregated query per unit
             units_raw = db.query(BloodBankUnit).order_by(BloodBankUnit.unitId).all()
             all_units = []
             for u in units_raw:
-                u_items = db.query(Inventory).filter(Inventory.unitId == u.unitId).all()
+                u_rows = _inventory_query(db, u.unitId).all()
+                u_items = [_ser_inv(r) for r in u_rows]
                 all_units.append({
                     'unitId': u.unitId, 'name': u.name or u.unitId,
-                    'total':  sum(i.unitsAvailable for i in u_items),
-                    'rows':   [_ser_inv(i) for i in u_items],
+                    'total':  sum(i['unitsAvailable'] for i in u_items),
+                    'rows':   u_items,
                 })
         return render_template('staff/inventory.html',
                                inventory=stock, my_unit=my_unit, all_units=all_units,
@@ -452,22 +462,37 @@ def update_inventory():
             delta = int(request.form.get('delta', 0))
         except (ValueError, TypeError):
             return jsonify({'ok': False, 'msg': 'Invalid number'}), 400
+
+        # inv_id is the min(inventoryId) representative row for this blood_type+unit
         item = db.query(Inventory).filter(Inventory.inventoryId == inv_id).first()
         if not item:
             return jsonify({'ok': False, 'msg': 'Record not found'}), 404
+
         # Enforce unit restriction for non-admin
         if my_unit and item.unitId != my_unit:
             return jsonify({'ok': False, 'msg': 'Not your unit'}), 403
-        new_val = item.unitsAvailable + delta
-        if new_val < 0:
-            return jsonify({'ok': False, 'msg': f'Cannot subtract {abs(delta)} — only {item.unitsAvailable} available'}), 400
-        item.unitsAvailable = new_val
+
+        # Get the AGGREGATED current total for this blood_type+unit
+        agg = db.query(func.sum(Inventory.unitsAvailable)).filter(
+            Inventory.unitId     == item.unitId,
+            Inventory.blood_type == item.blood_type,
+        ).scalar() or 0
+
+        if agg + delta < 0:
+            return jsonify({'ok': False,
+                            'msg': f'Cannot subtract {abs(delta)} — only {agg} units available'}), 400
+
+        # Apply the delta to the representative row only (keeps other rows intact)
+        item.unitsAvailable = item.unitsAvailable + delta
         item.lastUpdated    = date.today()
+        new_agg = agg + delta
+
         write_audit(db, LogAction.UPDATE,
-                    f"Inventory {inv_id} ({item.blood_type.name} @ {item.unitId}) {delta:+d} → {new_val}.",
+                    f"Inventory {item.blood_type.name} @ {item.unitId} adjusted {delta:+d} → {new_agg} total.",
                     SCOPE_BLOODBANK, my_unit or item.unitId)
         db.commit()
-        return jsonify({'ok': True, 'new_val': new_val, 'msg': f'Updated to {new_val} units', 'inv_id': inv_id})
+        return jsonify({'ok': True, 'new_val': new_agg,
+                        'msg': f'Updated to {new_agg} units', 'inv_id': inv_id})
     except Exception as e:
         db.rollback()
         return jsonify({'ok': False, 'msg': str(e)}), 500
