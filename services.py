@@ -65,74 +65,121 @@ def get_recommendations(
       - among ties, closest distance to the requesting hospital
       - secondary tie-break: most available stock
     """
-    # Get hospital location for distance scoring
+
     hosp_lat = hosp_lon = None
+
+    # -----------------------------
+    # Get hospital location
+    # -----------------------------
     if hospital_id:
-        hu = db.query(HospitalUnit).filter(HospitalUnit.unitId == hospital_id).first()
+        hu = db.query(HospitalUnit).filter(
+            HospitalUnit.unitId == hospital_id
+        ).first()
+
         if hu and hu.address:
-            hosp_lat, hosp_lon = hu.address.latitude, hu.address.longitude
+            hosp_lat = hu.address.latitude
+            hosp_lon = hu.address.longitude
 
+    # -----------------------------
+    # Compatible blood types
+    # -----------------------------
     compatible = get_compatible_donor_types(requested_type)
-    bank_scores: dict = {}   # unitId → best score dict
 
-    for bt in compatible:
-        exact = (bt == requested_type)
-        rows = db.query(Inventory).filter(
-            Inventory.blood_type == bt,
-            Inventory.unitsAvailable > 0,
-        ).all()
-        for inv in rows:
-            uid = inv.unitId
-            if uid not in bank_scores:
-                bank = db.query(BloodBankUnit).filter(BloodBankUnit.unitId == uid).first()
-                dist = None
-                if hosp_lat is not None and bank and bank.address:
-                    dist = _haversine(hosp_lat, hosp_lon,
-                                      bank.address.latitude, bank.address.longitude)
-                bank_scores[uid] = {
-                    'unitId':      uid,
-                    'name':        bank.name if bank else uid,
-                    'total_units': 0,
-                    'exact_match': False,
-                    'has_enough':  False,
-                    'distance_km': dist,
-                    'blood_types': [],
-                }
-            bank_scores[uid]['total_units'] += inv.unitsAvailable
-            if exact:
-                bank_scores[uid]['exact_match'] = True
-            if inv.unitsAvailable >= quantity and exact:
-                bank_scores[uid]['has_enough'] = True
-            if bt.name not in bank_scores[uid]['blood_types']:
-                bank_scores[uid]['blood_types'].append(bt.name)
+    # IMPORTANT: fetch EVERYTHING in one query (NO LOOP OVER BLOOD TYPES)
+    inventories = db.query(Inventory).filter(
+        Inventory.unitsAvailable > 0,
+        Inventory.blood_type.in_(compatible)
+    ).all()
 
+    bank_scores = {}
+
+    # -----------------------------
+    # SINGLE PASS AGGREGATION
+    # -----------------------------
+    for inv in inventories:
+        uid = inv.unitId
+
+        if uid not in bank_scores:
+            bank = db.query(BloodBankUnit).filter(
+                BloodBankUnit.unitId == uid
+            ).first()
+
+            dist = None
+            if hosp_lat is not None and bank and bank.address:
+                dist = _haversine(
+                    hosp_lat,
+                    hosp_lon,
+                    bank.address.latitude,
+                    bank.address.longitude,
+                )
+
+            bank_scores[uid] = {
+                "unitId": uid,
+                "name": bank.name if bank else uid,
+                "total_units": 0,
+                "exact_match": False,
+                "distance_km": dist,
+                "blood_types": set(),
+                "type_inventory": {},
+            }
+
+        # -----------------------------
+        # SAFE aggregation (no duplicates possible now)
+        # -----------------------------
+        bank_scores[uid]["total_units"] += inv.unitsAvailable
+        bank_scores[uid]["blood_types"].add(inv.blood_type.name)
+        bank_scores[uid]["type_inventory"][inv.blood_type.name] = \
+            bank_scores[uid]["type_inventory"].get(inv.blood_type.name, 0) + inv.unitsAvailable
+
+        # exact match check
+        if inv.blood_type == requested_type:
+            bank_scores[uid]["exact_match"] = True
+
+    # -----------------------------
+    # finalize sufficiency
+    # -----------------------------
+    for bank in bank_scores.values():
+        bank["has_enough"] = bank["total_units"] >= quantity
+        bank["blood_types"] = list(bank["blood_types"])
+
+    # -----------------------------
+    # ranking
+    # -----------------------------
     def score_key(b):
-        # Primary: exact match preferred → 0 beats 1
-        exact_score = 0 if b['exact_match'] else 1
-        # Secondary: has enough stock → 0 beats 1
-        enough_score = 0 if b['has_enough'] else 1
-        # Tertiary: closer is better (None = far away)
-        dist_score = b['distance_km'] if b['distance_km'] is not None else 99999
-        # Quaternary: more stock preferred
-        stock_score = -b['total_units']
-        return (exact_score, enough_score, dist_score, stock_score)
+        return (
+            0 if b["exact_match"] else 1,
+            0 if b["has_enough"] else 1,
+            b["distance_km"] if b["distance_km"] is not None else 99999,
+            -b["total_units"],
+        )
 
     ranked = sorted(bank_scores.values(), key=score_key)[:3]
 
+    # -----------------------------
+    # response
+    # -----------------------------
     results = []
     for b in ranked:
-        dist_str = f"{b['distance_km']:.1f} km" if b['distance_km'] is not None else "Distance unknown"
         results.append({
-            'unitId':      b['unitId'],
-            'name':        b['name'],
-            'total_units': b['total_units'],
-            'has_enough':  b['has_enough'],
-            'exact_match': b['exact_match'],
-            'distance':    dist_str,
-            'blood_types': ', '.join(b['blood_types']),
-            'note':        ('Exact match' if b['exact_match'] else 'Compatible substitute')
-                           + (', sufficient stock' if b['has_enough'] else ', partial stock'),
+            "unitId": b["unitId"],
+            "name": b["name"],
+            "total_units": b["total_units"],
+            "has_enough": b["has_enough"],
+            "exact_match": b["exact_match"],
+            "distance": (
+                f"{b['distance_km']:.1f} km"
+                if b["distance_km"] is not None
+                else "Distance unknown"
+            ),
+            "quantity": quantity,
+            "requested_type": requested_type.name,
+            "blood_types": ", ".join(b["blood_types"]),
+            "inventory_breakdown": b["type_inventory"],
+            "note": (
+                "Exact match" if b["exact_match"] else "Compatible substitute"
+            ) + (", sufficient stock" if b["has_enough"] else ", partial stock"),
         })
+
     return results
 
 

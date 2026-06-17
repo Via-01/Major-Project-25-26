@@ -89,18 +89,18 @@ def execute_transfer():
         if not source_inv:
             flash(f"No {blood_type_str} stock in source unit '{source_unit}'.", 'error')
             return redirect(url_for('inventory.transfer_units_form'))
-        if source_inv.unitsAvailable < quantity:
+        if source_inv.unitsAvailable < quantity: # type: ignore
             flash(f"Insufficient stock: {source_inv.unitsAvailable} available, {quantity} requested.", 'error')
             return redirect(url_for('inventory.transfer_units_form'))
 
-        source_inv.unitsAvailable -= quantity
-        source_inv.lastUpdated     = date.today()
+        source_inv.unitsAvailable -= quantity # type: ignore
+        source_inv.lastUpdated     = date.today() # type: ignore
 
         dest_inv = db.query(Inventory).filter(
             Inventory.unitId == dest_unit, Inventory.blood_type == blood_type).first()
         if dest_inv:
-            dest_inv.unitsAvailable += quantity
-            dest_inv.lastUpdated     = date.today()
+            dest_inv.unitsAvailable += quantity # type: ignore
+            dest_inv.lastUpdated     = date.today() # type: ignore
         else:
             db.add(Inventory(
                 inventoryId=f"I{uuid4().hex[:6].upper()}",

@@ -1,0 +1,96 @@
+<svg width="100%" viewBox="0 0 700 800" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.5"/>
+      <feOffset dx="1" dy="1" result="offsetblur"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.1"/></feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrow_dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#5F5E5A"/>
+    </marker>
+    <marker id="arrow_green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#0F6E56"/>
+    </marker>
+  </defs>
+
+  <rect width="700" height="800" fill="#FBFBFA" rx="12"/>
+
+  <text x="350" y="35" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="18" fill="#1A1A19">LifeLink End-to-End Data Flow</text>
+  <line x1="50" y1="50" x2="650" y2="50" stroke="#E0DDD5" stroke-width="1"/>
+
+  <g font-family="sans-serif" font-size="11" fill="#888" text-anchor="middle" font-weight="bold" letter-spacing="1">
+    <text x="150" y="75">CLIENT &amp; SERVER REQUEST</text>
+    <text x="530" y="75">RESPONSE &amp; PERSISTENCE</text>
+  </g>
+
+  <g transform="translate(50, 100)" filter="url(#shadow)">
+    <rect width="200" height="60" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.5"/>
+    <text x="100" y="25" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#444441">Browser client</text>
+    <text x="100" y="45" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#5F5E5A">HTML · JS · Fetch API</text>
+    <path d="M100 60 V84" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="84" width="200" height="60" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.5"/>
+    <text x="100" y="109" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#085041">Flask router</text>
+    <text x="100" y="129" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0F6E56">app.py · blueprints</text>
+    <path d="M100 144 V168" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="168" width="200" height="60" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.5"/>
+    <text x="100" y="193" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#712B13">Auth layer</text>
+    <text x="100" y="213" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#993C1D">role_required · session</text>
+    <path d="M100 228 V252" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="252" width="200" height="60" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.5"/>
+    <text x="100" y="277" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#085041">Route handler</text>
+    <text x="100" y="297" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0F6E56">*_routes.py</text>
+    <path d="M100 312 V336" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="336" width="200" height="60" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.5"/>
+    <text x="100" y="361" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#3C3489">Service layer</text>
+    <text x="100" y="381" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#534AB7">services.py · donor_func</text>
+    <path d="M100 396 V420" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="420" width="200" height="60" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.5"/>
+    <text x="100" y="445" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#085041">SQLAlchemy ORM</text>
+    <text x="100" y="465" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#0F6E56">models.py · databases</text>
+    <path d="M100 480 V504" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="504" width="200" height="60" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.5"/>
+    <text x="100" y="529" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#444441">SQLite database</text>
+    <text x="100" y="549" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#5F5E5A">lifelink.db · 14 tables</text>
+  </g>
+
+  <g transform="translate(430, 352)" filter="url(#shadow)">
+    <rect width="200" height="60" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+    <text x="100" y="25" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#0C447C">Jinja2 template</text>
+    <text x="100" y="45" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#185FA5">render_template()</text>
+    
+    <rect y="84" width="200" height="60" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+    <text x="100" y="109" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#0C447C">JSON response</text>
+    <text x="100" y="129" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#185FA5">jsonify() · polling APIs</text>
+    
+    <path d="M100 168 V144" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#arrow_dark)"/>
+
+    <rect y="168" width="200" height="60" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+    <text x="100" y="193" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#0C447C">Audit write</text>
+    <text x="100" y="213" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#185FA5">write_audit() · commit</text>
+  </g>
+
+  <path d="M530 352 V140 H258" fill="none" stroke="#1D9E75" stroke-width="2" marker-end="url(#arrow_green)"/>
+  <rect x="290" y="128" width="180" height="24" rx="4" fill="#E1F5EE" stroke="#0F6E56" filter="url(#shadow)"/>
+  <text x="380" y="144" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#0F6E56" font-weight="bold">HTML / JSON RESPONSE</text>
+
+  <g transform="translate(50, 710)">
+    <rect width="600" height="70" rx="10" fill="#FFFFFF" stroke="#E0DDD5" stroke-width="1.5"/>
+    <text x="300" y="20" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="12" fill="#444441">ROLE SCOPING SUMMARY</text>
+    <g transform="translate(10, 35)" font-family="sans-serif" font-size="9" text-anchor="middle" font-weight="bold">
+      <rect width="140" height="20" rx="4" fill="#FAECE7" stroke="#993C1D"/><text x="70" y="13" fill="#712B13">staff → own unit</text>
+      <rect x="145" width="150" height="20" rx="4" fill="#E6F1FB" stroke="#185FA5"/><text x="220" y="13" fill="#0C447C">hospital → own hospital</text>
+      <rect x="300" width="140" height="20" rx="4" fill="#FAEEDA" stroke="#854F0B"/><text x="370" y="13" fill="#633806">admin → all data</text>
+      <rect x="445" width="140" height="20" rx="4" fill="#F1EFE8" stroke="#5F5E5A"/><text x="515" y="13" fill="#444441">donor → no access</text>
+    </g>
+  </g>
+</svg>

@@ -308,8 +308,6 @@ def record_donation():
             if status == DonationStatus.COMPLETE:
                 donor.lastDonationDate = date.today()
                 donor.isEligible       = False
-            elif status == DonationStatus.SCREENING_FAILED:
-                donor.isEligible = False
                 inv = db.query(Inventory).filter(Inventory.unitId == unit_id, Inventory.blood_type == bt).first()
                 if inv:
                     inv.unitsAvailable += quantity; inv.lastUpdated = date.today()
@@ -318,6 +316,8 @@ def record_donation():
                                      unitsAvailable=quantity, lastUpdated=date.today(),
                                      minOrderAmt=10, maxStorage=500.0,
                                      unitId=unit_id, blood_type=bt, component="WHOLE_BLOOD"))
+            elif status == DonationStatus.SCREENING_FAILED:
+                donor.isEligible = False
 
             write_audit(db, LogAction.CREATE,
                         f"Donation: {donor.userId}, {quantity}u {bt_str} ({status_str}) → {unit_id}.",

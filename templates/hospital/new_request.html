@@ -28,7 +28,8 @@
           <input type="hidden" name="hospital_id" value="{{ h_id }}">
           <div class="form-group form-full">
             <label>Your hospital</label>
-            <input type="text" value="{{ hospitals[0].name if hospitals else h_id }} ({{ h_id }})" disabled style="background:#f8fafc;color:var(--text2)">
+            <input type="text" value="{{ hospitals[0].name if hospitals else h_id }} ({{ h_id }})" disabled
+              style="background:#f8fafc;color:var(--text2)">
           </div>
           {% endif %}
           <div class="form-group">
@@ -40,14 +41,16 @@
           </div>
           <div class="form-group">
             <label>Units required</label>
-            <input type="number" name="quantity" required min="1" placeholder="e.g. 2" id="qtyInput" oninput="clearRec()">
+            <input type="number" name="quantity" required min="1" placeholder="e.g. 2" id="qtyInput"
+              oninput="clearRec()">
           </div>
           <div class="form-group form-full">
             <label>Patient / reference ID</label>
             <input type="text" name="requested_id" placeholder="PATIENT_N/A">
           </div>
           <div class="form-group form-full">
-            <label>Target blood bank <span style="font-weight:400;text-transform:none;font-size:11px">(optional — select from recommendations →)</span></label>
+            <label>Target blood bank <span style="font-weight:400;text-transform:none;font-size:11px">(optional — select
+                from recommendations →)</span></label>
             <select name="target_bank_id" id="bankSelect">
               <option value="">— Let system choose best available —</option>
               {% if recommendations %}
@@ -82,37 +85,94 @@
     <div class="card-body" id="recPanel">
       {% if submitted and recommendations %}
       {% for rec in recommendations %}
-      <div style="border:1px solid {% if loop.first %}#93c5fd{% else %}#e2e8f0{% endif %};border-radius:8px;padding:14px;margin-bottom:12px;background:{% if loop.first %}#eff6ff{% else %}#fff{% endif %}">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+
+      <div class="rec-card" style="
+        border:1px solid {% if loop.first %}#93c5fd{% else %}#e2e8f0{% endif %};
+        border-left:4px solid {% if loop.first %}#3b82f6{% else %}transparent{% endif %};
+        border-radius:10px;
+        padding:14px;
+        margin-bottom:12px;
+        background:#fff;
+     ">
+
+        <!-- HEADER -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
           <div>
-            <div style="font-weight:700;font-size:15px">{{ loop.index }}. {{ rec.name }}</div>
-            <div style="font-size:12px;color:var(--text2);font-family:monospace">{{ rec.unitId }}</div>
+            <div style="font-weight:700;font-size:15px">
+              {{ loop.index }}. {{ rec.name }}
+            </div>
+            <div style="font-size:12px;color:var(--text2);font-family:monospace">
+              {{ rec.unitId }}
+            </div>
           </div>
+
           <button type="button" class="btn btn-sm btn-purple"
-            onclick="document.getElementById('bankSelect').value='{{ rec.unitId }}'">Select</button>
+            onclick="document.getElementById('bankSelect').value='{{ rec.unitId }}'">
+            Select
+          </button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <span class="badge {% if rec.exact_match %}badge-green{% else %}badge-blue{% endif %}">
-            {% if rec.exact_match %}Exact match{% else %}Compatible{% endif %}
+
+        {% set req_type = requested_type.name if requested_type and requested_type.__class__.__name__ == 'BloodType'
+        else requested_type %}
+        {% set exact_units = rec.inventory_breakdown.get(req_type, 0) %}
+        {% set qty = quantity if quantity else 0 %}
+        {% set fulfillment_mode = 'Exact' if exact_units >= qty else 'Compatible' %}
+
+        <!-- BADGES ROW 1 -->
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+
+          <span class="badge badge-purple">
+            Fulfillment: {{ fulfillment_mode }}
           </span>
+
           <span class="badge {% if rec.has_enough %}badge-green{% else %}badge-yellow{% endif %}">
-            {{ rec.total_units }} units {% if rec.has_enough %}✓{% else %}(partial){% endif %}
+            Total compatible supply: {{ rec.total_units }}
+            {% if rec.has_enough %}✓ Sufficient{% else %}(partial){% endif %}
           </span>
-          <span class="badge badge-gray">📍 {{ rec.distance }}</span>
+
+          <span class="badge {% if exact_units >= qty %}badge-green{% else %}badge-yellow{% endif %}">
+            Requested type availability: {{ exact_units }} / {{ qty }}
+          </span>
+
+          <span class="badge badge-gray">
+            📍 {{ rec.distance }}
+          </span>
+
         </div>
-        <div style="font-size:12px;color:var(--text2);margin-top:6px">Blood types: {{ rec.blood_types }}</div>
+
+        <!-- BREAKDOWN -->
+        <div style="font-size:12px;color:var(--text2);margin-top:8px">
+          Blood availability breakdown:
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+          {% for bt, units in rec.inventory_breakdown.items() %}
+          <span class="badge badge-blue">
+            {{ bt|replace('_',' ') }}: {{ units }}
+          </span>
+          {% endfor %}
+        </div>
+
       </div>
+
       {% endfor %}
       {% elif submitted %}
-      <div class="empty-state"><div class="icon">📭</div><p>No compatible stock found.</p></div>
+      <div class="empty-state">
+        <div class="icon">📭</div>
+        <p>No compatible stock found.</p>
+      </div>
       {% else %}
-      <div class="empty-state"><div class="icon">🔍</div>
-        <p style="margin-bottom:12px">Click <strong>Get Recommendations</strong> to see the top 3 nearest blood banks with available stock, or submit directly.</p>
-        <p style="font-size:12px;color:var(--text2)">Ranked by: exact type match → sufficient quantity → distance → stock level</p>
+      <div class="empty-state">
+        <div class="icon">🔍</div>
+        <p style="margin-bottom:12px">Click <strong>Get Recommendations</strong> to see the top 3 nearest blood banks
+          with available stock, or submit directly.</p>
+        <p style="font-size:12px;color:var(--text2)">Ranked by: exact type match → sufficient quantity → distance →
+          stock level</p>
       </div>
       {% endif %}
       {% if last_req_id %}
-      <div style="margin-top:14px;background:#d1fae5;border:1px solid #a7f3d0;border-radius:8px;padding:12px;font-size:13px;color:#065f46">
+      <div
+        style="margin-top:14px;background:#d1fae5;border:1px solid #a7f3d0;border-radius:8px;padding:12px;font-size:13px;color:#065f46">
         ✓ Request <strong>{{ last_req_id }}</strong> submitted successfully.
       </div>
       {% endif %}
@@ -121,25 +181,25 @@
 </div>
 
 <script>
-function clearRec() {
-  // Don't wipe recommendations on field change — let user see them while filling form
-}
+  function clearRec() {
+    // Don't wipe recommendations on field change — let user see them while filling form
+  }
 
-function fetchRecs() {
-  const bt  = document.getElementById('btSelect').value;
-  const qty = document.getElementById('qtyInput').value;
-  if (!bt || !qty) { alert('Select a blood type and enter quantity first.'); return; }
-  const panel = document.getElementById('recPanel');
-  panel.innerHTML = '<div class="empty-state"><p>Loading recommendations…</p></div>';
+  function fetchRecs() {
+    const bt = document.getElementById('btSelect').value;
+    const qty = document.getElementById('qtyInput').value;
+    if (!bt || !qty) { alert('Select a blood type and enter quantity first.'); return; }
+    const panel = document.getElementById('recPanel');
+    panel.innerHTML = '<div class="empty-state"><p>Loading recommendations…</p></div>';
 
-  const fd = new FormData(document.getElementById('reqForm'));
-  fd.append('_rec_only', '1');  // not used server-side, just triggers GET redirect
+    const fd = new FormData(document.getElementById('reqForm'));
+    fd.append('_rec_only', '1');  // not used server-side, just triggers GET redirect
 
-  // Use GET with query params to fetch recommendations via the same POST route preview
-  // Since we need server-side distance calc, submit the form with a preview flag isn't
-  // wired up — instead direct users to just submit, or show a loading state then submit.
-  // For UX: clicking "Get Recommendations" submits the form normally; result appears on right.
-  document.getElementById('reqForm').submit();
-}
+    // Use GET with query params to fetch recommendations via the same POST route preview
+    // Since we need server-side distance calc, submit the form with a preview flag isn't
+    // wired up — instead direct users to just submit, or show a loading state then submit.
+    // For UX: clicking "Get Recommendations" submits the form normally; result appears on right.
+    document.getElementById('reqForm').submit();
+  }
 </script>
 {% endblock %}

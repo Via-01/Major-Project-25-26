@@ -92,6 +92,9 @@ def new_request():
     recommendations = []
     submitted       = False
     last_req_id     = None
+    quantity = 0
+    bt = None
+    last_req_id = None
 
     db = next(get_db())
     try:
@@ -116,7 +119,7 @@ def new_request():
             except (ValueError, TypeError):
                 flash("Quantity must be a positive number.", 'error')
                 return render_template('hospital/new_request.html',
-                                       blood_types=blood_types, hospitals=hospitals,
+                                       blood_types=blood_types, hospitals=hospitals, quantity=quantity, requested_type=bt.name if 'bt' in locals() else None,
                                        recommendations=recommendations, submitted=submitted, h_id=h_id)
             try:
                 bt = BloodType[blood_type_str]
@@ -124,7 +127,7 @@ def new_request():
                 flash("Invalid blood type.", 'error')
                 return render_template('hospital/new_request.html',
                                        blood_types=blood_types, hospitals=hospitals,
-                                       recommendations=recommendations, submitted=submitted, h_id=h_id)
+                                       recommendations=recommendations, submitted=submitted, h_id=h_id, quantity=quantity, requested_type=bt.name if 'bt' in locals() else None)
 
             # Get recommendations BEFORE saving (so user already saw them and chose)
             recommendations = get_recommendations(db, bt, quantity, hospital_id)
@@ -149,7 +152,7 @@ def new_request():
         return render_template('hospital/new_request.html',
                                blood_types=blood_types, hospitals=hospitals,
                                recommendations=recommendations, submitted=submitted,
-                               h_id=h_id, last_req_id=last_req_id)
+                               h_id=h_id, last_req_id=last_req_id, quantity=quantity, requested_type=bt.name if bt else None)
     finally:
         db.close()
 
