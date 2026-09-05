@@ -507,3 +507,11 @@ For evaluation as a full-stack CSE project, the key technical contributions are:
 - **Scoped audit trail**: a non-trivial database design decision that makes multi-tenant logging work cleanly
 - **Real-time UI without a framework**: polling-based live updates using the Fetch API with graceful offline handling
 - **Data visualisation**: Chart.js bar and doughnut charts rendered from server-computed aggregates
+
+## 7. License
+
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+
+You are free to use, modify, and distribute this code, but any modified version — including one deployed as a network service — must also be released under AGPL-3.0 with its source made available.
+
+See the [LICENSE](./LICENSE) file for the full license text.
